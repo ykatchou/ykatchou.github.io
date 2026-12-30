@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yoann Katchourine — Projets</title>
+  <meta name="description" content="Portfolio de Yoann Katchourine : projets professionnels et personnels, open source ou non. Work and personal projects, open source or not.">
+  <link rel="preload" href="fonts/Lexend-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <noscript>
+    <div class="lisere"></div>
+    <main class="conteneur">
+      <h1>Yoann Katchourine</h1>
+      <p>Ce site s'affiche avec JavaScript. Mes projets publics sont sur
+        <a href="https://github.com/ykatchou">github.com/ykatchou</a>.</p>
+      <p lang="en">This site needs JavaScript. My public projects are on
+        <a href="https://github.com/ykatchou">github.com/ykatchou</a>.</p>
+    </main>
+  </noscript>
+  <script src="main.js"></script>
+  <script>
+    var today = new Date();
+    var app = Elm.Main.init({
+      flags: {
+        language: navigator.language || "en",
+        now: { year: today.getFullYear(), month: today.getMonth() + 1 },
+        width: document.documentElement.clientWidth
+      }
+    });
+    app.ports.setDocumentLang.subscribe(function (code) {
+      document.documentElement.lang = code;
+    });
+  </script>
+</body>
+</html>

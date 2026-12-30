@@ -1,0 +1,1330 @@
+/*
+ * Système de design « Liseré », sans la loupe.
+ *
+ * - le blanc domine ;
+ * - le bleu agit (actions, navigation, liens) ;
+ * - l'orange signale (en cours, attention), sans jamais alarmer.
+ * Signature : le liseré, deux fines lignes bleue et orange séparées d'un filet blanc.
+ *
+ * Texte à 7:1 au moins sur chacun des fonds où il apparaît (WCAG AAA).
+ */
+
+@font-face {
+  font-family: "Lexend";
+  src: url("fonts/Lexend-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lexend";
+  src: url("fonts/Lexend-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lexend";
+  src: url("fonts/Lexend-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* ── Jetons ─────────────────────────────────────────────────────────── */
+
+:root {
+  /* Fonds et texte */
+  --fond: #ffffff;
+  --fond-doux: #f5f7fa;
+  --encre: #1a2230;
+  --texte-secondaire: #404857;
+  --bordure: #d8dee6;
+
+  /* Bleu : agit */
+  --bleu: #1e4b8f;
+  --bleu-fonce: #163a70;
+  --bleu-clair: #e8eef8;
+
+  /* Orange : signale */
+  --orange-lisere: #ea7a2b; /* décor uniquement, jamais de texte */
+  --orange-texte: #86380b; /* jamais sur bleu clair */
+  --orange-clair: #fdf0e6;
+
+  /* Neutres (jamais pour du texte) */
+  --gris-clair: #eef1f5;
+  --gris-trait: #c3ccd8;
+
+  /* Liseré */
+  --lisere: linear-gradient(
+    var(--bleu) 0 3px,
+    transparent 3px 6px,
+    var(--orange-lisere) 6px 9px
+  );
+
+  /* Grille de 8 px */
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 16px;
+  --e4: 24px;
+  --e5: 32px;
+  --e6: 48px;
+
+  --rayon-carte: 12px;
+  --rayon-bouton: 14px;
+  --cible: 48px;
+
+  --police: "Lexend", "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+/* ── Base ───────────────────────────────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Tout le texte est en rem : la base fixe l'échelle. 84,375 % de 16 px
+   donne 13,5 px, et un corps de texte à 16 px. */
+html {
+  font-size: 84.375%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--encre);
+  font-family: var(--police);
+  font-size: 1.1875rem; /* 16 px */
+  line-height: 1.474; /* 28 px */
+  font-weight: 400;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  margin: 0;
+}
+
+h1 {
+  font-size: 2.25rem; /* 30 px */
+  line-height: 1.222;
+}
+
+h2 {
+  font-size: 1.375rem; /* 18,5 px */
+  line-height: 1.273;
+}
+
+h3 {
+  font-size: 1.1875rem;
+  line-height: 1.474;
+}
+
+p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+a {
+  color: var(--bleu);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--bleu-fonce);
+}
+
+/* Focus toujours visible : anneau bleu de 3 px. */
+:focus-visible {
+  outline: 3px solid var(--bleu);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lien-evitement {
+  position: absolute;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  left: var(--e3);
+  top: -100px;
+  padding: var(--e2) var(--e3);
+  background: var(--bleu);
+  color: #fff;
+  font-weight: 700;
+  border-radius: var(--rayon-bouton);
+  z-index: 10;
+}
+
+.lien-evitement:focus {
+  top: var(--e3);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ── Le liseré ──────────────────────────────────────────────────────── */
+
+.lisere {
+  height: 9px;
+  width: 100%;
+  background: var(--lisere);
+}
+
+/* ── Mise en page ───────────────────────────────────────────────────── */
+
+.conteneur {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--e4);
+}
+
+.entete {
+  padding: var(--e4) 0 0;
+}
+
+.entete-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  padding-bottom: var(--e3);
+}
+
+.logo {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--e2);
+  color: var(--encre);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1.375rem;
+  line-height: 1.273;
+}
+
+.logo:hover {
+  color: var(--encre);
+}
+
+/* Le liseré sous le logo. */
+.logo::after {
+  content: "";
+  display: block;
+  height: 9px;
+  width: 100%;
+  background: var(--lisere);
+}
+
+.nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+  padding: 0 var(--e3);
+  border-radius: var(--rayon-bouton);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.nav a:hover {
+  background: var(--bleu-clair);
+}
+
+.nav a[aria-current="page"] {
+  background: var(--bleu-clair);
+  color: var(--bleu-fonce);
+}
+
+main {
+  padding: var(--e6) 0;
+}
+
+main:focus {
+  outline: none;
+}
+
+.section + .section {
+  margin-top: var(--e6);
+}
+
+.section > h2 {
+  margin-bottom: var(--e3);
+}
+
+.intro {
+  display: grid;
+  gap: var(--e3);
+  margin-bottom: var(--e6);
+}
+
+.intro .accroche {
+  color: var(--texte-secondaire);
+  font-size: 1.375rem;
+  line-height: 1.4;
+}
+
+.pied {
+  margin-top: var(--e6);
+  background: var(--fond-doux);
+}
+
+.pied .conteneur {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e3);
+  justify-content: space-between;
+  align-items: center;
+  padding-top: var(--e4);
+  padding-bottom: var(--e4);
+  color: var(--texte-secondaire);
+  font-size: 1.0625rem; /* 14,5 px */
+  line-height: 1.53;
+}
+
+/* ── Boutons ────────────────────────────────────────────────────────── */
+
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e2);
+  min-height: var(--cible);
+  padding: 0 var(--e4);
+  border-radius: var(--rayon-bouton);
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bouton-principal {
+  background: var(--bleu);
+  border: 2px solid var(--bleu);
+  color: #fff;
+}
+
+.bouton-principal:hover {
+  background: var(--bleu-fonce);
+  border-color: var(--bleu-fonce);
+  color: #fff;
+}
+
+.bouton-secondaire {
+  background: var(--fond);
+  border: 2px solid var(--bleu);
+  color: var(--bleu);
+}
+
+.bouton-secondaire:hover {
+  background: var(--bleu-clair);
+  color: var(--bleu-fonce);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+}
+
+/* ── Filtres (contrôle segmenté) ────────────────────────────────────── */
+
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e4);
+  margin-bottom: var(--e4);
+}
+
+.filtre {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.filtre legend {
+  padding: 0;
+  margin-bottom: var(--e2);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--texte-secondaire);
+}
+
+.segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--e1);
+  padding: var(--e1);
+  background: var(--gris-clair);
+  border-radius: var(--rayon-bouton);
+}
+
+.segments button {
+  min-height: 44px;
+  min-width: var(--cible);
+  padding: 0 var(--e3);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--encre);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segments button:hover {
+  background: var(--fond);
+}
+
+.segments button[aria-pressed="true"] {
+  background: var(--bleu);
+  color: #fff;
+}
+
+.compte {
+  color: var(--texte-secondaire);
+  font-size: 1.0625rem;
+  margin-bottom: var(--e3);
+}
+
+/* ── Cartes projet ──────────────────────────────────────────────────── */
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--e4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.carte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+  height: 100%;
+  padding: var(--e4);
+  background: var(--fond);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-carte);
+}
+
+/* Les gros projets prennent deux colonnes, dès qu'il y en a deux. */
+@media (min-width: 760px) {
+  .grille {
+    grid-auto-flow: dense;
+  }
+
+  .vignette-grande {
+    grid-column: span 2;
+  }
+
+  .vignette-grande .carte-couverture {
+    aspect-ratio: 21 / 9;
+  }
+}
+
+.carte:hover {
+  border-color: var(--bleu);
+}
+
+.carte:focus-within {
+  border-color: var(--bleu);
+}
+
+.carte h3 a {
+  color: var(--encre);
+  text-decoration: none;
+}
+
+/* Toute la carte est cliquable ; le lien du titre reste le seul élément lu. */
+.carte h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--rayon-carte);
+}
+
+.carte h3 a:focus-visible {
+  outline: none;
+}
+
+.carte h3 a:focus-visible::after {
+  outline: 3px solid var(--bleu);
+  outline-offset: 3px;
+}
+
+.carte .resume {
+  color: var(--texte-secondaire);
+  flex: 1;
+}
+
+.carte-pied {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--e2);
+  font-size: 1.0625rem;
+  color: var(--texte-secondaire);
+}
+
+/* ── Badges et étiquettes ───────────────────────────────────────────── */
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 1rem; /* 13,5 px */
+  line-height: 1.5;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-ouvert {
+  background: var(--bleu-clair);
+  color: var(--bleu-fonce);
+}
+
+.badge-ferme {
+  background: var(--gris-clair);
+  color: var(--encre);
+}
+
+.badge-encours {
+  background: var(--orange-clair);
+  color: var(--orange-texte);
+}
+
+/* Une version stable est sortie : la coche le dit aussi sur la frise. */
+.badge-version {
+  background: var(--fond);
+  color: var(--bleu-fonce);
+  box-shadow: inset 0 0 0 1.5px var(--bleu);
+}
+
+.badge-version::before {
+  content: "✓";
+  margin-right: 6px;
+}
+
+/* Tirets, comme sa barre sur la frise. */
+.badge-experimental {
+  background: var(--fond);
+  color: var(--bleu-fonce);
+  border: 1.5px dashed var(--bleu);
+  padding: 0.5px 8.5px;
+}
+
+.badge-sommeil {
+  background: var(--gris-clair);
+  color: var(--texte-secondaire);
+}
+
+/* Taille : trois pastilles, pleines jusqu'à la note. */
+.taille {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.taille-points {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.taille-point {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--bleu);
+}
+
+.taille-plein {
+  background: var(--bleu);
+}
+
+.badge-contexte {
+  background: var(--fond);
+  color: var(--texte-secondaire);
+  box-shadow: inset 0 0 0 1px var(--gris-trait);
+}
+
+.techs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e1) var(--e3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 1.0625rem;
+  color: var(--texte-secondaire);
+}
+
+/* ── Page projet ────────────────────────────────────────────────────── */
+
+.fil {
+  margin-bottom: var(--e4);
+}
+
+.fil a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+  font-weight: 600;
+}
+
+.projet {
+  display: grid;
+  gap: var(--e4);
+  max-width: 760px;
+}
+
+.projet .accroche {
+  color: var(--texte-secondaire);
+  font-size: 1.375rem;
+  line-height: 1.4;
+}
+
+.projet ul.points {
+  margin: 0;
+  padding-left: var(--e4);
+  display: grid;
+  gap: var(--e2);
+  max-width: 60ch;
+}
+
+.fiche {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--e2) var(--e4);
+  margin: 0;
+  padding: var(--e4);
+  background: var(--fond-doux);
+  border-radius: var(--rayon-carte);
+}
+
+.fiche dt {
+  font-weight: 600;
+  color: var(--texte-secondaire);
+}
+
+.fiche dd {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .fiche {
+    grid-template-columns: 1fr;
+  }
+  .fiche dd + dt {
+    margin-top: var(--e2);
+  }
+  h1 {
+    font-size: 1.875rem; /* 25 px */
+    line-height: 1.2;
+  }
+}
+
+/* ── À propos ───────────────────────────────────────────────────────── */
+
+.prose {
+  display: grid;
+  gap: var(--e3);
+}
+
+.liste-liens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e2);
+}
+
+.liste-liens a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+  font-weight: 600;
+}
+
+/* Le titre reçoit le focus par programme à chaque changement de page, pour
+   les lecteurs d'écran : pas d'anneau, puisqu'on ne peut pas l'atteindre au clavier. */
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.nav a.langue {
+  font-weight: 600;
+}
+
+/* ── Frise ──────────────────────────────────────────────────────────── */
+/* Frise : une échelle de temps sur toute la largeur de la fenêtre. Chaque
+   projet est une barre fine, de son premier mois au dernier, avec son nom
+   au-dessus. Les années chargées s'élargissent, les années creuses se
+   resserrent : les repères d'année le montrent.
+   Bleu : terminé ou stable. Orange : en cours (l'orange ne porte jamais de
+   texte). Le statut est aussi écrit dans les vignettes et l'infobulle. */
+
+.frise-bloc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--e6);
+}
+
+/* Sort de la colonne de texte : la largeur vient de l'Elm, sans la barre de
+   défilement (100vw la compterait). */
+.frise-zone {
+  width: var(--largeur-fenetre, 100%);
+  margin-left: calc(50% - var(--largeur-fenetre, 100%) / 2);
+  padding: var(--e4) var(--e4) 0;
+  background: var(--fond-doux);
+  border-block: 1px solid var(--bordure);
+}
+
+/* Trop étroit : la frise défile, et s'ouvre sur les années récentes. */
+.frise-defile {
+  display: flex;
+  flex-direction: row-reverse;
+  overflow-x: auto;
+  padding-bottom: var(--e3);
+}
+
+.frise-graphe {
+  position: relative;
+  flex: none;
+  margin: 8px 0 44px; /* place pour les années */
+}
+
+.frise-annees {
+  position: absolute;
+  inset: 0;
+}
+
+/* Repère d'année : un trait pointillé discret, l'année sous l'axe. */
+.frise-an {
+  position: absolute;
+  top: -8px;
+  bottom: -14px;
+  border-left: 1px dashed var(--gris-trait);
+}
+
+.frise-an::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: 0;
+  bottom: 0;
+  border-bottom: 2px solid var(--gris-trait);
+}
+
+.frise-an span {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texte-secondaire);
+  white-space: nowrap;
+}
+
+/* Année trop étroite pour son libellé : le repère reste, sans l'année. */
+.frise-an-etroit span {
+  display: none;
+}
+
+.frise-maintenant {
+  position: absolute;
+  top: -8px;
+  bottom: -14px;
+  border-left: 2px solid var(--orange-lisere);
+}
+
+.frise-maintenant span {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--orange-texte);
+  white-space: nowrap;
+}
+
+.frise {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.frise-item {
+  position: absolute;
+  height: 40px;
+}
+
+.frise-bande {
+  position: relative;
+  display: block;
+  height: 100%;
+  color: var(--encre);
+  text-decoration: none;
+}
+
+.frise-etiquette {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.frise-version {
+  margin-left: 5px;
+  color: var(--bleu);
+  font-weight: 700;
+}
+
+.frise-etiquette-droite .frise-etiquette {
+  left: auto;
+  right: 0;
+}
+
+.frise-barre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bleu);
+  transition: transform 0.15s;
+}
+
+/* Stable : plein bleu. En cours : plein orange. Expérimental : tirets
+   bleus. En sommeil : creux gris. */
+.frise-encours .frise-barre {
+  background: var(--orange-lisere);
+}
+
+.frise-experimental .frise-barre {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--bleu) 0 8px,
+    transparent 8px 12px
+  );
+}
+
+/* En sommeil et expérimental : tirets gris. */
+.frise-sommeil.frise-experimental .frise-barre {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--gris-trait) 0 8px,
+    transparent 8px 12px
+  );
+  box-shadow: none;
+}
+
+/* En cours et expérimental : tirets orange. */
+.frise-encours.frise-experimental .frise-barre {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--orange-lisere) 0 8px,
+    transparent 8px 12px
+  );
+}
+
+.frise-sommeil .frise-barre {
+  background: var(--fond);
+  box-shadow: inset 0 0 0 2px var(--gris-trait);
+}
+
+.frise-sommeil .frise-etiquette {
+  color: var(--texte-secondaire);
+}
+
+/* La légende, au-dessus de la frise. */
+.frise-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2) var(--e5);
+  list-style: none;
+  margin: 0 0 var(--e3);
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texte-secondaire);
+}
+
+.frise-legende li {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+.frise-legende .frise-barre {
+  position: static;
+  display: inline-block;
+  width: 32px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bleu);
+}
+
+.frise-legende li.frise-encours .frise-barre {
+  background: var(--orange-lisere);
+}
+
+.frise-legende li.frise-experimental .frise-barre {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--bleu) 0 8px,
+    transparent 8px 12px
+  );
+}
+
+/* En sommeil et expérimental : tirets gris. */
+.frise-sommeil.frise-experimental .frise-barre {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--gris-trait) 0 8px,
+    transparent 8px 12px
+  );
+  box-shadow: none;
+}
+
+/* En cours et expérimental : tirets orange. */
+.frise-encours.frise-experimental .frise-barre {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--orange-lisere) 0 8px,
+    transparent 8px 12px
+  );
+}
+
+.frise-legende li.frise-sommeil .frise-barre {
+  background: var(--fond);
+  box-shadow: inset 0 0 0 2px var(--gris-trait);
+}
+
+.frise-legende-taille .frise-barre {
+  width: 14px;
+  margin-right: -4px;
+}
+
+.frise-legende-taille .frise-barre:last-of-type {
+  margin-right: 0;
+}
+
+.frise-legende .frise-epaisseur-1 {
+  height: 4px;
+}
+
+.frise-legende .frise-epaisseur-3 {
+  height: 12px;
+  border-radius: 6px;
+}
+
+.frise-legende .frise-version {
+  margin: 0;
+}
+
+a.frise-bande:hover .frise-etiquette,
+a.frise-bande:focus-visible .frise-etiquette {
+  color: var(--bleu);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a.frise-bande:hover .frise-barre {
+  transform: scaleY(1.5);
+}
+
+/* La taille du projet donne l'épaisseur : 4, 8 ou 12 px. */
+.frise-taille-1 .frise-barre {
+  height: 4px;
+  bottom: 8px;
+  border-radius: 2px;
+}
+
+.frise-taille-3 .frise-barre {
+  height: 12px;
+  bottom: 4px;
+  border-radius: 6px;
+}
+
+.frise-taille-3 .frise-etiquette {
+  top: 3px;
+  font-weight: 700;
+}
+
+.frise-taille-1 .frise-etiquette {
+  top: 8px;
+}
+
+a.frise-bande:focus-visible {
+  outline: 3px solid var(--bleu);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Technologies en puces : encre sur gris clair (7:1 au moins). */
+.puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  list-style: none;
+  margin: var(--e1) 0 0;
+  padding: 0;
+}
+
+.puces li {
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--gris-clair);
+  color: var(--encre);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Carte sans page : pas de survol. */
+.carte:not(:has(h3 a)):hover {
+  border-color: var(--bordure);
+}
+
+.pied-liens {
+  display: flex;
+  gap: var(--e4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Parcours (façon LinkedIn) ─────────────────────────────────────── */
+
+.cv-entete {
+  display: grid;
+  gap: var(--e3);
+  max-width: 760px;
+  margin-bottom: var(--e6);
+}
+
+.cv-lieu,
+.cv-dates {
+  color: var(--texte-secondaire);
+  font-size: 1.0625rem;
+  line-height: 1.53;
+}
+
+.cv-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  max-width: 760px;
+}
+
+.cv-poste {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: var(--e3);
+  padding: var(--e4) 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.cv-poste:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Initiale de l'entreprise, à la place d'un logo. */
+.cv-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--rayon-carte);
+  background: var(--bleu-clair);
+  color: var(--bleu-fonce);
+  font-weight: 700;
+  font-size: 1.375rem;
+}
+
+.cv-contenu {
+  display: grid;
+  gap: var(--e1);
+  min-width: 0;
+}
+
+.cv-contenu h3 {
+  font-size: 1.1875rem;
+}
+
+.cv-entreprise {
+  font-weight: 600;
+}
+
+.cv-contenu > p:not(.cv-entreprise):not(.cv-dates),
+.cv-contenu .points {
+  margin-top: var(--e2);
+}
+
+.cv-contenu .points {
+  margin-bottom: 0;
+  padding-left: var(--e4);
+  display: grid;
+  gap: var(--e2);
+  max-width: 60ch;
+}
+
+.cv-colonnes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--e5);
+}
+
+.cv-colonnes h2 {
+  margin-bottom: var(--e3);
+}
+
+.cv-simple {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e2);
+}
+
+/* ── Notes (micro-blog) ─────────────────────────────────────────────── */
+
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e3);
+  max-width: 760px;
+}
+
+.note {
+  display: grid;
+  gap: var(--e3);
+  padding: var(--e4);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-carte);
+  max-width: 760px;
+}
+
+.note-date {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.note-date a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+  margin: -12px 0;
+  color: var(--texte-secondaire);
+}
+
+.note-corps {
+  display: grid;
+  gap: var(--e3);
+}
+
+.note-corps > * {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.note-corps code {
+  font-size: 0.95em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--gris-clair);
+}
+
+.note-corps pre {
+  overflow-x: auto;
+  padding: var(--e3);
+  border-radius: var(--rayon-carte);
+  background: var(--fond-doux);
+}
+
+.note-corps pre code {
+  padding: 0;
+  background: none;
+}
+
+.note-pied {
+  display: grid;
+  gap: var(--e2);
+  color: var(--texte-secondaire);
+  font-size: 1.0625rem;
+}
+
+.note-pied:empty {
+  display: none;
+}
+
+/* ── Page produit ───────────────────────────────────────────────────── */
+
+.projet-entete {
+  display: grid;
+  gap: var(--e3);
+}
+
+.projet-section {
+  margin-top: var(--e4);
+}
+
+/* Couverture d'une carte de la grille : la première capture. */
+.carte-couverture {
+  display: block;
+  width: calc(100% + 2 * var(--e4));
+  margin: calc(-1 * var(--e4)) calc(-1 * var(--e4)) 0;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top left;
+  background: var(--fond-doux);
+  border-bottom: 1px solid var(--bordure);
+  border-radius: var(--rayon-carte) var(--rayon-carte) 0 0;
+}
+
+/* ── Galerie ────────────────────────────────────────────────────────── */
+
+.galerie h2 {
+  margin-bottom: var(--e3);
+}
+
+.galerie-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: var(--e3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.galerie figure {
+  margin: 0;
+  display: grid;
+  gap: var(--e2);
+}
+
+.galerie-vignette {
+  display: block;
+  width: 100%;
+  height: 200px;
+  padding: var(--e2);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-carte);
+  background: var(--fond-doux);
+  cursor: zoom-in;
+}
+
+.galerie-vignette:hover {
+  border-color: var(--bleu);
+}
+
+.galerie-vignette img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.galerie figcaption {
+  font-size: 1.0625rem;
+  line-height: 1.53;
+  color: var(--texte-secondaire);
+}
+
+/* ── Visionneuse ────────────────────────────────────────────────────── */
+
+.visionneuse {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--e4);
+  background: rgba(26, 34, 48, 0.85); /* encre */
+}
+
+.visionneuse-cadre {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--e3);
+  max-width: min(1400px, 100%);
+  max-height: 100%;
+  padding: var(--e3);
+  background: var(--fond);
+  border-radius: var(--rayon-carte);
+}
+
+.visionneuse-cadre img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 200px);
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.visionneuse-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+
+.visionneuse-compte {
+  color: var(--texte-secondaire);
+}
